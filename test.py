@@ -16,6 +16,8 @@ load_dotenv()
 
 # res=search_flights("make a trip to canada")
 # print(res)  
+
+
 user_input = input("enter travel request:")
 response=run_travel_agent(
     user_input=user_input,
@@ -23,3 +25,4 @@ response=run_travel_agent(
 )
 print("\n FINAL RESPONSE \n")
 print(response['answer'])
+
