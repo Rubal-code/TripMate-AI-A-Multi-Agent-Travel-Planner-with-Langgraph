@@ -30,7 +30,7 @@ The Supervisor only calls the agents a request actually needs — a flight-only 
 
 ## Quick Start
 
-**Prerequisites:** Python 3.10+, PostgreSQL 13+, and free API keys from [Groq](https://console.groq.com/), [Tavily](https://tavily.com/), and [AviationStack](https://aviationstack.com/).
+**Prerequisites:** Python 3.10+, PostgreSQL 13+, and free API keys from [Google AI Studio (Gemini)](https://aistudio.google.com/), [Tavily](https://tavily.com/), and [AviationStack](https://aviationstack.com/).
 
 ````bash
 git clone https://github.com/Rubal-code/TripMate-AI-A-Multi-Agent-Travel-Planner-with-Langgraph.git
@@ -45,7 +45,7 @@ Create a `.env` file:
 
 ````env
 DATABASE_URL=postgresql://user:password@localhost:5432/travel_db
-GROQ_API_KEY=your_groq_api_key_here
+GEMINI_API_KEY=your_gemini_api_key_here
 AVIATIONSTACK_API_KEY=your_aviationstack_key_here
 TAVILY_API_KEY=your_tavily_key_here
 DEFAULT_ORIGIN_IATA=DAC
@@ -101,7 +101,7 @@ Returns `answer` (or `itinerary` + `requires_approval: true` when a draft needs 
 | Issue | Fix |
 |---|---|
 | `psycopg2.OperationalError` | Check PostgreSQL is running and `DATABASE_URL` is correct |
-| `AuthenticationError` (Groq) | Verify the key at [console.groq.com](https://console.groq.com/); check `.env` has no stray spaces |
+| Gemini API / Authentication error | Verify `GEMINI_API_KEY` at [aistudio.google.com](https://aistudio.google.com/); check `.env` has no stray spaces |
 | Stuck waiting for approval | Expected — the graph pauses until `/api/travel/approve` is called with the same `thread_id` |
 | Port already in use | `lsof -i :8000 \| awk '{print $2}' \| xargs kill -9` |
 
