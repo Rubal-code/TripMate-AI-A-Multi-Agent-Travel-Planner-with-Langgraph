@@ -119,7 +119,7 @@ async def approve_travel_plan(request_data: ApprovalRequest):
         result = resume_travel_agent(
             thread_id=request_data.thread_id,
             approved=request_data.approved,
-            feedback=request_data.feedback,
+            feedback=feedback_clean,
         )
 
         return JSONResponse(

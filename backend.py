@@ -29,6 +29,7 @@ from mcp_client import (
     tavily_mcp_search,
     aviation_mcp_call,
     extract_destination,
+    extract_text,
     forecast_mcp_search,
     weather_mcp_search,
 )
@@ -120,7 +121,7 @@ def _llm_text(system_prompt: str, user_prompt: str) -> str:
             HumanMessage(content=user_prompt),
         ]
     )
-    return str(response.content)
+    return extract_text(response)
 
 
 def _json_from_llm(text: str) -> dict[str, Any]:
@@ -332,8 +333,8 @@ def flight_agent(state: TravelState):
 
         prompt = FLIGHT_AGENT_PROMPT.format(
             query=query,
-            airport_data=str(airports)[:3000],
-            airline_data=str(airlines)[:3000],
+            airport_data=extract_text(airports)[:3000],
+            airline_data=extract_text(airlines)[:3000],
         )
 
         response = llm.invoke(
@@ -342,7 +343,7 @@ def flight_agent(state: TravelState):
                 HumanMessage(content=prompt),
             ]
         )
-        flight_data = response.content
+        flight_data = extract_text(response)
     except Exception as exc:
         flight_data = f"Flight information unavailable: {exc}"
 
@@ -363,8 +364,8 @@ def hotel_agent(state: TravelState):
     )
 
     try:
-        hotel_results = asyncio.run(
-            tavily_mcp_search(query)
+        hotel_results = extract_text(
+            asyncio.run(tavily_mcp_search(query))
         )
 
     except Exception as exc:
@@ -398,17 +399,25 @@ def hotel_agent(state: TravelState):
 # Weather Agent - original behavior kept
 # =========================
 def weather_agent(state: TravelState):
-    city = extract_destination(
-        state["user_query"]
-    )
+    city = ""
 
     try:
-        weather_data = asyncio.run(
-            weather_mcp_search(city)
+        city = extract_destination(
+            state["user_query"]
+        )
+        if not city:
+            constraints = state.get("trip_constraints") or {}
+            city = str(constraints.get("destination", "")).strip()
+
+        if not city:
+            raise ValueError("Could not determine destination city.")
+
+        weather_data = extract_text(
+            asyncio.run(weather_mcp_search(city))
         )
 
-        forecast_data = asyncio.run(
-            forecast_mcp_search(city)
+        forecast_data = extract_text(
+            asyncio.run(forecast_mcp_search(city))
         )
 
         weather_results = f"""
@@ -426,8 +435,9 @@ Forecast:
             flush=True,
         )
 
+        target_label = city or "the destination"
         weather_results = (
-            f"Live weather information for {city} "
+            f"Live weather information for {target_label} "
             "is temporarily unavailable. Give general "
             "seasonal guidance and advise the traveler "
             "to verify the forecast before departure."
@@ -482,7 +492,7 @@ If exact live prices are unavailable, clearly label estimates as approximate.
     )
 
     return {
-        "budget_results": response.content,
+        "budget_results": extract_text(response),
         "messages": [AIMessage(content="Budget assessment generated.")],
         "llm_calls": state.get("llm_calls", 0) + 1,
     }
@@ -530,7 +540,7 @@ Create a clear draft that is ready for human review.
     )
 
     return {
-        "itinerary": response.content,
+        "itinerary": extract_text(response),
         "approval_request": approval_request,
         "messages": [AIMessage(content="Draft itinerary created for human review.")],
         "llm_calls": state.get("llm_calls", 0) + 1,
@@ -634,7 +644,7 @@ Important:
     )
 
     return {
-        "final_response": response.content,
+        "final_response": extract_text(response),
         "messages": [response],
         "llm_calls": state.get("llm_calls", 0) + 1,
     }
@@ -749,40 +759,40 @@ def _serialize_result(
     thread_id: str,
 ) -> dict[str, Any]:
     messages = result.get("messages", [])
-    last_message = messages[-1].content if messages else ""
-    answer = result.get("final_response") or last_message
+    last_message = extract_text(messages[-1]) if messages else ""
+    answer = extract_text(result.get("final_response")) or last_message
     interrupt_payload = _interrupt_payload(result)
 
     if interrupt_payload:
-        answer = interrupt_payload.get("draft_itinerary") or result.get(
-            "itinerary", ""
+        answer = extract_text(
+            interrupt_payload.get("draft_itinerary") or result.get("itinerary", "")
         )
 
     return {
         "thread_id": thread_id,
         "answer": answer,
         "requires_approval": interrupt_payload is not None,
-        "approval_request": (
+        "approval_request": extract_text(
             interrupt_payload.get("approval_request", "")
             if interrupt_payload
             else result.get("approval_request", "")
         ),
-        "flight_results": result.get("flight_results", ""),
-        "hotel_results": result.get("hotel_results", ""),
-        "weather_results": result.get("weather_results", ""),
-        "budget_results": result.get("budget_results", ""),
-        "itinerary": (
+        "flight_results": extract_text(result.get("flight_results", "")),
+        "hotel_results": extract_text(result.get("hotel_results", "")),
+        "weather_results": extract_text(result.get("weather_results", "")),
+        "budget_results": extract_text(result.get("budget_results", "")),
+        "itinerary": extract_text(
             interrupt_payload.get("draft_itinerary", "")
             if interrupt_payload
             else result.get("itinerary", "")
         ),
         "selected_agents": result.get("selected_agents", []),
         "trip_constraints": result.get("trip_constraints", {}),
-        "supervisor_reasoning": result.get("supervisor_reasoning", ""),
+        "supervisor_reasoning": extract_text(result.get("supervisor_reasoning", "")),
         "guardrail_allowed": result.get("guardrail_allowed", True),
-        "guardrail_reason": result.get("guardrail_reason", ""),
+        "guardrail_reason": extract_text(result.get("guardrail_reason", "")),
         "approved": result.get("approved"),
-        "human_feedback": result.get("human_feedback", ""),
+        "human_feedback": extract_text(result.get("human_feedback", "")),
         "llm_calls": result.get("llm_calls", 0),
     }
 
@@ -834,7 +844,7 @@ def resume_travel_agent(
         Command(
             resume={
                 "approved": approved,
-                "feedback": feedback.strip(),
+                "feedback": str(feedback or "").strip(),
             }
         ),
         config=config,
