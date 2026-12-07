@@ -125,7 +125,7 @@ async function sendMessage() {
   }
 
   const input = document.getElementById("userInput");
-  const message = input.value.trim();
+  const message = String(input.value || "").trim();
 
   if (!message) {
     showError("Please enter your travel request first.");

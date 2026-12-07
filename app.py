@@ -59,7 +59,11 @@ async def home(request: Request):
 @app.post("/api/travel")
 async def travel_planner(request_data: TravelRequest):
     try:
-        user_message = request_data.message.strip()
+        raw_message = request_data.message
+        if isinstance(raw_message, list):
+            user_message = " ".join(str(m) for m in raw_message).strip()
+        else:
+            user_message = str(raw_message).strip()
 
         if not user_message:
             return JSONResponse(
@@ -98,7 +102,12 @@ async def travel_planner(request_data: TravelRequest):
 @app.post("/api/travel/approve")
 async def approve_travel_plan(request_data: ApprovalRequest):
     try:
-        if not request_data.approved and not request_data.feedback.strip():
+        raw_feedback = request_data.feedback
+        if isinstance(raw_feedback, list):
+            feedback_clean = " ".join(str(m) for m in raw_feedback).strip()
+        else:
+            feedback_clean = str(raw_feedback).strip()
+        if not request_data.approved and not feedback_clean:
             return JSONResponse(
                 status_code=400,
                 content={
